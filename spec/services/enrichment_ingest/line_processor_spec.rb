@@ -2,10 +2,13 @@
 
 require "rails_helper"
 
-RSpec.describe EnrichmentIngest::LineProcessor, type: :service do
+RSpec.describe EnrichmentIngest::LineProcessor, type: :service, prefix_pool_size: 1 do
   let(:filename) { "affiliations/2026-11-01/diff/enrichments/part-000.jsonl.gz" }
   let(:content_key) { "d25b330b1b3b9e94f9b2984c6a617584" }
   let(:source_id) { "10.82461/q6gh-3c48" }
+
+  let(:provider) { create(:provider) }
+  let(:client) { create(:client, provider: provider) }
 
   let(:creators) do
     [
@@ -25,7 +28,7 @@ RSpec.describe EnrichmentIngest::LineProcessor, type: :service do
     ]
   end
 
-  let!(:doi) { create(:doi, agency: "datacite", creators: creators) }
+  let(:doi) { create(:doi, client: client, agency: "datacite", creators: creators) }
 
   let(:original_value) do
     {
@@ -210,7 +213,16 @@ RSpec.describe EnrichmentIngest::LineProcessor, type: :service do
 
     context "when the DOI is missing or not datacite" do
       it "does not create an enrichment" do
-        payload = line_payload.merge("doi" => "10.99999/does-not-exist", "event" => "asserted")
+        payload = {
+          "doi" => "10.99999/does-not-exist",
+          "action" => "updateChild",
+          "field" => "creators",
+          "originalValue" => original_value,
+          "enrichedValue" => enriched_value,
+          "sourceId" => source_id,
+          "contentKey" => content_key,
+          "event" => "asserted",
+        }
 
         expect { process_payload(payload) }.not_to change(Enrichment, :count)
       end
