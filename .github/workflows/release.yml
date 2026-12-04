@@ -8,8 +8,17 @@ jobs:
   test:
     uses: ./.github/workflows/parallel_ci.yml
     secrets: inherit
+  # Builds the image while the tests run and stores the layers in the cache,
+  # without publishing anything. call_build_and_push then reuses those layers.
+  build_image:
+    uses: ./.github/workflows/build.yml
+    with:
+      image_name: ${{ github.repository }}
+      image_tag: ${{ github.ref_name }}
+      push: false
+    secrets: inherit
   call_build_and_push:
-    needs: test
+    needs: [test, build_image]
     uses: ./.github/workflows/build.yml
     with:
       image_name: ${{ github.repository }}
