@@ -47,12 +47,15 @@ class CitationFormatter
     processor
   end
 
-  # Forget the previous record: its item data, and the renderer history that
-  # styles with subsequent-author-substitute compare against.
+  # Forget the previous record: its item data, the renderer history that
+  # styles with subsequent-author-substitute compare against, and the empty
+  # lookup entry CSL adds for each number it ordinalizes (e.g. "101st ed.").
   def self.reset(processor)
     processor.items.clear
     processor.data.clear
-    processor.engine.renderer.state.history.discard
+    renderer = processor.engine.renderer
+    renderer.state.history.discard
+    renderer.locale.terms.send(:ordinals).delete_if { |_, terms| terms.empty? }
   end
 
   private_class_method :processor_for, :build, :reset

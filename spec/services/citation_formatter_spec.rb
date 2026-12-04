@@ -69,6 +69,18 @@ describe CitationFormatter do
     expect([processor.items, processor.data]).to all(be_empty)
   end
 
+  it "does not grow the cached locale's ordinal table" do
+    books = [101, 102, 103].map do |edition|
+      record("10.5438/#{edition}", "Smith", "Book").merge("type" => "book", "edition" => edition.to_s)
+    end
+    format(books.first)
+    ordinals = Thread.current.thread_variable_get(:citation_processors).values.first.
+      engine.renderer.locale.terms.send(:ordinals)
+
+    expect { books.each { |book| expect(format(book)).to eq(uncached(book)) } }.
+      not_to change(ordinals, :size)
+  end
+
   it "does not cache a style given as inline CSL" do
     inline_style = File.read(CSL::Style.extend_path("apa"))
     expect(format(first, style: inline_style)).to eq(uncached(first, style: inline_style))
