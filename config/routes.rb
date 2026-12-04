@@ -199,6 +199,7 @@ Rails.application.routes.draw do
     resources :activities
   end
 
+  post "enrichments/ingest/diff", to: "enrichments#ingest_diff"
   resources :enrichments, only: %i[index show]
 
   resources :reference_repositories, path: "reference-repositories", only: %i[index show], constraints: { id: /.+/ }
