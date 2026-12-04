@@ -37,6 +37,18 @@ class EnrichmentsController < ApplicationController
     render(json: EnrichmentSerializer.new(enrichment, { is_collection: false }).serializable_hash, status: :ok)
   end
 
+  def ingest_diff
+    date = params.require(:date)
+
+    diff_file_types = %w[funders affiliations resource-type-general]
+
+    diff_file_types.each do |file_type|
+      EnrichmentDiffIngestJob.perform_later(date, file_type)
+    end
+
+    head :accepted
+  end
+
   private
     def base_page_enrichments(doi, client_id)
       if doi.present?
