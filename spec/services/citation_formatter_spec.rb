@@ -9,14 +9,18 @@ describe CitationFormatter do
       "issued" => { "date-parts" => [[2020]] }, "publisher" => "DataCite" }
   end
 
-  def format(hsh, style: "apa")
-    described_class.bibliography(hsh, id: hsh["id"], style: style, locale: "en-US", format: "text")
+  def format(hsh, style: "apa", locale: "en-US", format: "text")
+    described_class.bibliography(hsh, id: hsh["id"], style: style, locale: locale, format: format)
   end
 
-  def uncached(hsh, style: "apa")
-    processor = CiteProc::Processor.new(style: style, locale: "en-US", format: "text")
+  def uncached(hsh, style: "apa", locale: "en-US", format: "text")
+    processor = CiteProc::Processor.new(style: style, locale: locale, format: format)
     processor.import([hsh])
     processor.render(:bibliography, id: hsh["id"]).first
+  end
+
+  def cached_keys
+    Thread.current.thread_variable_get(:citation_processors).to_h.keys
   end
 
   let(:first) { record("10.5438/first", "Smith", "First") }
@@ -36,27 +40,41 @@ describe CitationFormatter do
     end
   end
 
+  it "uses a separate processor for each locale and format" do
+    variants = [{}, { locale: "de-DE" }, { format: "html" }, {}]
+    variants.each do |options|
+      expect(format(first, **options)).to eq(uncached(first, **options))
+    end
+    expect(cached_keys.size).to eq(3)
+  end
+
   # This style replaces an author repeated from the previous bibliography entry
   # with "———"; records rendered one after another must not affect each other.
   it "does not carry the previous record over into the next" do
     style = "american-anthropological-association"
     format(first, style: style)
-    expect(format(second, style: style)).to eq(uncached(second, style: style))
-    expect(format(second, style: style)).to include("Smith")
+    citation = format(second, style: style)
+    expect(citation).to eq(uncached(second, style: style))
+    expect(citation).to include("Smith")
   end
 
-  it "raises CSL::ParseError for an unknown style without caching it" do
+  it "raises CSL::ParseError for an unknown style or locale without caching it" do
+    format(first)
     expect { format(first, style: "not-a-style") }.to raise_error(CSL::ParseError)
-    expect(Thread.current.thread_variable_get(:citation_processors).to_h.keys).
-      not_to include(["not-a-style", "en-US", "text"])
+    expect { format(first, locale: "not-a-locale") }.to raise_error(CSL::ParseError)
+    expect(cached_keys).to eq([["apa", "en-US", "text"]])
   end
 
-  it "keeps at most CACHE_SIZE processors" do
+  it "evicts the least recently used processor beyond CACHE_SIZE" do
     styles = %w[apa ieee vancouver harvard-cite-them-right modern-language-association
                 chicago-author-date nature elsevier-harvard american-medical-association
-                bibtex american-chemical-society]
+                bibtex]
     styles.each { |style| format(first, style: style) }
-    expect(Thread.current.thread_variable_get(:citation_processors).size).
-      to eq(described_class::CACHE_SIZE)
+    format(first, style: "apa")
+    format(first, style: "american-chemical-society")
+
+    expect(cached_keys.size).to eq(described_class::CACHE_SIZE)
+    expect(cached_keys.map(&:first)).to include("apa")
+    expect(cached_keys.map(&:first)).not_to include("ieee")
   end
 end
