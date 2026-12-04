@@ -2,6 +2,7 @@
 
 class EnrichmentsController < ApplicationController
   PAGE_SIZE = 25
+  DIFF_INGEST_FILE_TYPES = %w[funders affiliations resource-type-general].freeze
 
   def index
     doi = params["doi"]&.upcase
@@ -40,9 +41,7 @@ class EnrichmentsController < ApplicationController
   def ingest_diff
     date = params.require(:date)
 
-    diff_file_types = %w[funders affiliations resource-type-general]
-
-    diff_file_types.each do |file_type|
+    DIFF_INGEST_FILE_TYPES.each do |file_type|
       EnrichmentDiffIngestJob.perform_later(date, file_type)
     end
 
