@@ -830,14 +830,13 @@ module DoiItem
   end
 
   def build_bibliography(style: nil, locale: nil, format: nil)
-    cp = CiteProc::Processor.new(
-      style:  style  || "apa",
+    CitationFormatter.bibliography(
+      citeproc_hsh,
+      id: normalize_doi(object.doi),
+      style: style || "apa",
       locale: locale || "en-US",
       format: format || "html",
     )
-    cp.import Array.wrap(citeproc_hsh)
-    bibliographies = cp.render(:bibliography, id: normalize_doi(object.doi))
-    bibliographies.first
   end
 
   def build_linked_bibliography(bibliography)
