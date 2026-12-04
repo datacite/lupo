@@ -9,6 +9,11 @@
 class CitationFormatter
   CACHE_SIZE = 10
 
+  # Only styles and locales given by name (e.g. "apa", "en-US") are cached.
+  # CiteProc also accepts inline CSL, file paths and URLs; those get a new
+  # processor every time, so large documents aren't kept in the cache.
+  CACHEABLE_NAME = /\A[\w-]+\z/
+
   def self.bibliography(citeproc_hsh, id:, style:, locale:, format:)
     processor = processor_for(style, locale, format)
     reset(processor)
@@ -19,6 +24,10 @@ class CitationFormatter
   end
 
   def self.processor_for(style, locale, format)
+    unless CACHEABLE_NAME.match?(style.to_s) && CACHEABLE_NAME.match?(locale.to_s)
+      return build(style, locale, format)
+    end
+
     cache = Thread.current.thread_variable_get(:citation_processors) ||
       Thread.current.thread_variable_set(:citation_processors, {})
     key = [style, locale, format]

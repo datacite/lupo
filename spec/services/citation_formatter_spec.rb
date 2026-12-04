@@ -58,6 +58,23 @@ describe CitationFormatter do
     expect(citation).to include("Smith")
   end
 
+  it "does not keep the record on the cached processor, even if rendering fails" do
+    format(first)
+    processor = Thread.current.thread_variable_get(:citation_processors).values.first
+    expect([processor.items, processor.data]).to all(be_empty)
+    expect(processor.engine.renderer.state.history.memory).to be_empty
+
+    allow(processor).to receive(:render).and_raise("render failed")
+    expect { format(second) }.to raise_error("render failed")
+    expect([processor.items, processor.data]).to all(be_empty)
+  end
+
+  it "does not cache a style given as inline CSL" do
+    inline_style = File.read(CSL::Style.extend_path("apa"))
+    expect(format(first, style: inline_style)).to eq(uncached(first, style: inline_style))
+    expect(cached_keys).to be_empty
+  end
+
   it "raises CSL::ParseError for an unknown style or locale without caching it" do
     format(first)
     expect { format(first, style: "not-a-style") }.to raise_error(CSL::ParseError)
