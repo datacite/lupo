@@ -32,6 +32,14 @@ module Crosscitable
       @meta || {}
     end
 
+    # Overrides Bolognese::Writers::CitationWriter#citation, which builds a new
+    # CiteProc processor (re-parsing the CSL style and locale) on every call.
+    def citation
+      CitationFormatter.bibliography(
+        citeproc_hsh, id: normalize_doi(doi), style: style, locale: locale, format: "html",
+      )
+    end
+
     def parse_xml(input, options = {})
       return {} if input.blank?
 
