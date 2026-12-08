@@ -2,6 +2,7 @@
 
 class EnrichmentsController < ApplicationController
   PAGE_SIZE = 25
+  DIFF_INGEST_FILE_TYPES = %w[funders affiliations resource-type-general].freeze
 
   def index
     doi = params["doi"]&.upcase
@@ -35,6 +36,16 @@ class EnrichmentsController < ApplicationController
     fail ActiveRecord::RecordNotFound if enrichment.blank?
 
     render(json: EnrichmentSerializer.new(enrichment, { is_collection: false }).serializable_hash, status: :ok)
+  end
+
+  def ingest_diff
+    date = params.require(:date)
+
+    DIFF_INGEST_FILE_TYPES.each do |file_type|
+      EnrichmentDiffIngestJob.perform_later(date, file_type)
+    end
+
+    head :accepted
   end
 
   private
