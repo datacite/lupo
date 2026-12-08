@@ -4,3 +4,6 @@
 log/*
 tmp/*
 vendor/bundle/*
+# Differs between two checkouts of the same commit, which would defeat the
+# image layer cache shared by the two build jobs. Nothing in the image uses it.
+.git

@@ -15,6 +15,15 @@ on:
         description: Tag for the image for docker/ghcr registries
         required: true
         type: string
+      push:
+        # Callers run this workflow twice: once with push=false alongside the
+        # tests, to build the image and fill the layer cache, and once with
+        # push=true after the tests pass. The second run finds every layer in
+        # the cache, so it only has to publish the tags.
+        description: Publish the image. When false, only build it and fill the layer cache.
+        required: false
+        type: boolean
+        default: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,26 +33,29 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
       - name: Login to DockerHub
+        if: inputs.push
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # Needed in both modes: the layer cache lives in GHCR
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and Push
+      - name: ${{ inputs.push && 'Build and Push' || 'Build and fill cache' }}
         uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile
-          push: true
+          push: ${{ inputs.push }}
           tags: |
             ${{ inputs.image_name }}:${{ inputs.image_tag }}
             ghcr.io/${{ inputs.image_name }}:${{ inputs.image_tag }}
           build-args: |
             GIT_TAG=${{ inputs.image_tag }}
           cache-from: type=registry,ref=ghcr.io/${{ inputs.image_name }}:buildcache,ignore-error=true
-          cache-to: type=registry,ref=ghcr.io/${{ inputs.image_name }}:buildcache,mode=max
+          # Only the push=false run writes the cache; the push=true run has nothing new to add
+          cache-to: ${{ !inputs.push && format('type=registry,ref=ghcr.io/{0}:buildcache,mode=max', inputs.image_name) || '' }}
