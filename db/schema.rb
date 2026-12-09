@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_02_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_19_152513) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -40,6 +40,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_120000) do
   end
 
   create_table "allocator", charset: "utf8mb3", force: :cascade do |t|
+    t.string "annual_revenue", limit: 191
     t.json "billing_contact"
     t.json "billing_information"
     t.text "comments", size: :long
@@ -65,7 +66,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_120000) do
     t.datetime "logo_updated_at"
     t.string "name", null: false
     t.string "non_profit_status", limit: 191
-    t.string "annual_revenue", limit: 191
     t.string "organization_type", limit: 191
     t.string "password"
     t.string "region"
