@@ -2,6 +2,7 @@
 
 # lib/tasks/resolution_report.rake
 
+# Resolution report tasks for importing and printing prefix reports from S3
 require "aws-sdk-s3"
 require "zlib"
 require "oj"
