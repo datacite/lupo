@@ -22,6 +22,7 @@ services:
       - ./lib:/home/app/webapp/lib
       - ./spec:/home/app/webapp/spec
       - ./storage:/home/app/webapp/storage
+      - ./.bundler-audit.yml:/home/app/webapp/.bundler-audit.yml:ro
     networks:
       - public
     depends_on:
