@@ -2,10 +2,22 @@ class ResolutionReportsController < ApplicationController
   before_action :set_resolution_report, only: %i[show update destroy]
 
   def index
-    # page = page_from_params(params)
+    page = page_from_params(params)
+
+    puts "PAGE: #{page}"
+    puts "PARAMS: #{params.inspect}"
 
     direction = params[:sort] == "asc" ? :asc : :desc
-    reports = ResolutionReport.order(period: direction, prefix: :asc)
+
+    size   = page[:size].to_i
+    number = [page[:number].to_i, 1].max # Prevent negative offsets
+
+    # reports = ResolutionReport.order(period: direction, prefix: :asc).limit(size).offset((number - 1) * size)
+    reports = ResolutionReport.order(:id).limit(size).offset((number - 1) * size)
+
+    # reports = ResolutionReport.query(page)
+
+    # reports = ResolutionReport.order(period: direction, prefix: :asc)
 
     render json: ResolutionReportSerializer.new(reports).serializable_hash
   end
