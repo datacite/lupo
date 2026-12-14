@@ -151,6 +151,24 @@ namespace :enrichment do
     object_keys.each { |object_key| process_object.call(object_key) }
   end
 
+  desc "Re-index enriched dois for an exact enrichment filename (full S3 object key)"
+  # Example: bundle exec rake enrichment:reindex_enriched_dois_with_filename FILENAME=resource-type-general/2026-10-01/full/part-0001.jsonl.gz
+  # Run only after enrichment:batch_process_file ingest jobs for that file have finished.
+  task reindex_enriched_dois_with_filename: :environment do
+    filename = ENV["FILENAME"]
+    abort("FILENAME is not set") if filename.blank?
+
+    enrichments = Enrichment.where(filename: filename)
+
+    puts("Begin: Re-indexing enriched dois for filename=#{filename}")
+
+    enrichments.find_each do |enrichment|
+      EnrichedDoiIndexJob.perform_later(enrichment.doi)
+    end
+
+    puts("End: Re-indexing enriched dois for filename=#{filename}")
+  end
+
   desc "Process DOI text file from S3"
   # Example command: bundle exec rake enrichment:process_doi_file KEY=arxiv_dois.txt
   task process_doi_file: :environment do
