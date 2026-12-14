@@ -1,25 +1,58 @@
 class ResolutionReportsController < ApplicationController
+  include ActionController::MimeResponds
+  include Countable
+
   before_action :set_resolution_report, only: %i[show update destroy]
 
   def index
-    page = page_from_params(params)
-
-    puts "PAGE: #{page}"
-    puts "PARAMS: #{params.inspect}"
+    page_params = page_from_params(params)
 
     params[:sort] == "asc" ? :asc : :desc
 
-    size   = page[:size].to_i
-    number = [page[:number].to_i, 1].max # Prevent negative offsets
+    page = [page_params[:number].to_i, 1].max # Prevent negative offsets
+    page_size = page_params[:size].to_i
 
-    # reports = ResolutionReport.order(period: direction, prefix: :asc).limit(size).offset((number - 1) * size)
-    reports = ResolutionReport.order(:id).limit(size).offset((number - 1) * size)
+    # Represents all records in the table
+    base_scope = ResolutionReport.all
 
-    # reports = ResolutionReport.query(page)
+    total_count = base_scope.count
+    total_pages = (total_count.to_f / page_size).ceil
 
-    # reports = ResolutionReport.order(period: direction, prefix: :asc)
+    records = base_scope
+      .order(:id)
+      .limit(page_size)
+      .offset((page - 1) * page_size)
 
-    render json: ResolutionReportSerializer.new(reports).serializable_hash
+    @resolution_reports = records
+    respond_to do |format|
+      format.json do
+        options = {}
+
+        options[:meta] = {
+          total: total_count,
+          "totalPages" => total_pages,
+          page: page,
+        }.compact
+
+        options[:links] = {
+          self: request.original_url,
+          next:
+            if @resolution_reports.blank? || page == total_pages
+              nil
+            else
+              request.base_url + "/resolution-reports?" +
+                {
+                  "page[number]" => page + 1,
+                  "page[size]" => page_size,
+
+                }.compact.
+                to_query
+            end,
+        }.compact
+
+        render json: ResolutionReportSerializer.new(@resolution_reports, options).serializable_hash
+      end
+    end
   end
 
   def show
