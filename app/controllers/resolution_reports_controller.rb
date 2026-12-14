@@ -7,7 +7,7 @@ class ResolutionReportsController < ApplicationController
     puts "PAGE: #{page}"
     puts "PARAMS: #{params.inspect}"
 
-    direction = params[:sort] == "asc" ? :asc : :desc
+    params[:sort] == "asc" ? :asc : :desc
 
     size   = page[:size].to_i
     number = [page[:number].to_i, 1].max # Prevent negative offsets
