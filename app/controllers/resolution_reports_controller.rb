@@ -56,7 +56,11 @@ class ResolutionReportsController < ApplicationController
   end
 
   def show
-    render json: ResolutionReportSerializer.new(@resolution_report).serializable_hash
+    resolution_report = ResolutionReport.find_by(id: params[:id])
+
+    fail ActiveRecord::RecordNotFound if resolution_report.blank?
+
+    render json: ResolutionReportSerializer.new(resolution_report).serializable_hash
   end
 
   def create
