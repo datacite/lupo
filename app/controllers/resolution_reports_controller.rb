@@ -5,50 +5,60 @@ class ResolutionReportsController < ApplicationController
   before_action :set_resolution_report, only: %i[show update destroy]
 
   def index
-    page_params = page_from_params(params)
+    page = page_from_params(params)
 
-    params[:sort] == "asc" ? :asc : :desc
-
-    page = [page_params[:number].to_i, 1].max # Prevent negative offsets
-    page_size = page_params[:size].to_i
-
-    # Represents all records in the table
     base_scope = ResolutionReport.all
+    total = base_scope.count
+    total_for_pages = page[:cursor].nil? ? [total.to_f, 10_000].min : total.to_f
+    total_pages = page[:size].positive? ? (total_for_pages / page[:size]).ceil : 0
 
-    total_count = base_scope.count
-    total_pages = (total_count.to_f / page_size).ceil
+    records = base_scope.order(period: :desc, prefix: :asc, id: :asc).limit(page[:size])
+    current_page = page[:number] || 1
 
-    records = base_scope
-      .order(:id)
-      .limit(page_size)
-      .offset((page - 1) * page_size)
+
+    if page[:cursor].present?
+      if page[:cursor] != "1" && page[:cursor] != ["1"]
+        raw_cursor = params.dig(:page, :cursor)
+        decoded = JSON.parse(Base64.urlsafe_decode64(raw_cursor))
+
+        period = decoded["period"]
+        prefix = decoded["prefix"]
+        id = decoded["id"]
+        current_page = decoded["page"].to_i if decoded["page"].present?
+
+        records = records.where(
+          "(period < ?) OR (period = ? AND prefix > ?) OR (period = ? AND prefix = ? AND id > ?)",
+          period, period, prefix, period, prefix, id
+        )
+      end
+    else
+      records = records.offset((current_page - 1) * page[:size])
+    end
 
     @resolution_reports = records
+
     respond_to do |format|
       format.json do
-        options = {}
-
-        options[:meta] = {
-          total: total_count,
-          "totalPages" => total_pages,
-          page: page,
-        }.compact
-
-        options[:links] = {
-          self: request.original_url,
-          next:
-            if @resolution_reports.blank? || page == total_pages
-              nil
-            else
-              request.base_url + "/resolution-reports?" +
-                {
-                  "page[number]" => page + 1,
-                  "page[size]" => page_size,
-
-                }.compact.
-                to_query
-            end,
-        }.compact
+        options = {
+          meta: {
+            total: total,
+            "totalPages" => total_pages,
+            page: current_page,
+          }.compact,
+          links: {
+            self: request.original_url,
+            next: if @resolution_reports.size < page[:size]
+                    nil
+                  else
+                    request.base_url + "/resolution-reports?" + {
+                      "page[cursor]" => page[:cursor] ? make_cursor_1(@resolution_reports, current_page + 1) : nil,
+                      # "page[number]" => page[:cursor].nil? ? current_page + 1 : nil,
+                      "page[number]" => page[:cursor].nil? ? current_page + 1 : nil,
+                      "page[size]" => page[:size],
+                    }.compact.to_query
+                  end,
+          }.compact
+        }
 
         render json: ResolutionReportSerializer.new(@resolution_reports, options).serializable_hash
       end
@@ -63,6 +73,7 @@ class ResolutionReportsController < ApplicationController
     render json: ResolutionReportSerializer.new(resolution_report).serializable_hash
   end
 
+=begin
   def create
     report = ResolutionReport.new(resolution_report_params)
 
@@ -85,6 +96,7 @@ class ResolutionReportsController < ApplicationController
     @resolution_report.destroy!
     head :no_content
   end
+=end
 
   private
     def set_resolution_report
@@ -102,5 +114,19 @@ class ResolutionReportsController < ApplicationController
         :unique_doi_successes,
         :unique_doi_failures,
       ])
+    end
+
+    def make_cursor_1(results, next_page)
+      last_record = results.to_a.last
+      return nil unless last_record
+
+      payload = {
+        period: last_record.period,
+        prefix: last_record.prefix,
+        id: last_record.id,
+        page: next_page
+      }
+
+      Base64.urlsafe_encode64(payload.to_json, padding: false)
     end
 end
