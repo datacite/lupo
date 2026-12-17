@@ -157,7 +157,7 @@ namespace :provider do
     CSV.foreach(csv_file, headers: true, encoding: "UTF-8") do |row|
       stats[:rows] += 1
 
-      salesforce_id = row["Organization ID"].to_s.strip
+      fabrica_id = row["Fabrica Account ID"].to_s.strip
       annual_revenue = row["Annual Revenue (For-Profit)"].to_s.strip
 
       if annual_revenue.blank?
@@ -165,23 +165,23 @@ namespace :provider do
         next
       end
 
-      provider = Provider.where(salesforce_id: salesforce_id).first
+      provider = Provider.find_by(symbol: fabrica_id)
       if provider.nil?
         stats[:not_found] += 1
-        puts "Skip #{salesforce_id}: provider not found"
+        puts "Skip #{fabrica_id}: provider not found"
         next
       end
 
       if dry_run
         stats[:updated] += 1
-        puts "Would update #{provider.symbol} (#{salesforce_id}): #{annual_revenue.inspect}"
+        puts "Would update #{provider.symbol} (#{fabrica_id}): #{annual_revenue.inspect}"
         next
       end
 
       # Bypass validations/callbacks so raw SF values are stored and SF is not re-exported.
       provider.update_column(:annual_revenue, annual_revenue)
       stats[:updated] += 1
-      puts "Updated #{provider.symbol} (#{salesforce_id}): #{annual_revenue.inspect}"
+      puts "Updated #{provider.symbol} (#{fabrica_id}): #{annual_revenue.inspect}"
     end
 
     puts "\nSummary:"
