@@ -25,3 +25,6 @@ if Rails.env.test? || Rails.env.development?
 end
 
 Aws.config.update(aws_config)
+
+# Automatically picks up `region` and `aws_config[:s3]` from above
+S3_CLIENT = Aws::S3::Client.new

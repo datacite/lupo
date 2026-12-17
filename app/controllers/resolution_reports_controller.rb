@@ -2,6 +2,14 @@ class ResolutionReportsController < ApplicationController
   include ActionController::MimeResponds
   include Countable
 
+  S3_BUCKETS = {
+    "development" => "local-resolution-logs",
+    "staging"     => "resolution-logs-bucket.stage.datacite.org",
+    "production"  => "raw-resolution-logs.datacite.org"
+  }.freeze
+
+  S3_BUCKET = S3_BUCKETS.fetch(Rails.env)
+
   before_action :set_resolution_report, only: %i[show update destroy]
 
   def index
@@ -70,7 +78,20 @@ class ResolutionReportsController < ApplicationController
 
     fail ActiveRecord::RecordNotFound if resolution_report.blank?
 
-    render json: ResolutionReportSerializer.new(resolution_report).serializable_hash
+    period = resolution_report.period.delete("-") # => "202612"
+    prefix = resolution_report.prefix
+    s3_key = "#{resolution_report.period.delete("-")}/#{prefix}.json"
+
+    s3_object = S3_CLIENT.get_object(
+      bucket: S3_BUCKET,
+      key: s3_key
+    )
+
+    send_data s3_object.body.read,
+              type: s3_object.content_type || "application/octet-stream",
+              disposition: "inline"
+  rescue Aws::S3::Errors::NoSuchKey
+    render json: { error: "Report file not found" }, status: :not_found
   end
 
 =begin
