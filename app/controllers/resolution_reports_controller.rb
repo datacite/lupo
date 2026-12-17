@@ -80,7 +80,7 @@ class ResolutionReportsController < ApplicationController
 
     period = resolution_report.period.delete("-") # => "202612"
     prefix = resolution_report.prefix
-    s3_key = "#{resolution_report.period.delete("-")}/#{prefix}.json"
+    s3_key = "#{period}/#{prefix}.json"
 
     s3_object = S3_CLIENT.get_object(
       bucket: S3_BUCKET,
