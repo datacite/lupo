@@ -8,7 +8,7 @@ development:
 test:
   <<: *default
 
-staging:
+stage:
   <<: *default
   bucket: <%= ENV["RESOLUTION_REPORTS_BUCKET"].presence || "resolution-logs-bucket.stage.datacite.org" %>
 
