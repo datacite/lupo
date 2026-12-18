@@ -4,23 +4,24 @@ class ResolutionReportsController < ApplicationController
 
   before_action :set_resolution_report, only: %i[show update destroy]
 
-  def index
+   def index
     page = page_from_params(params)
 
     base_scope = ResolutionReport.all
+    base_scope = base_scope.where(prefix: params[:prefix]) if params[:prefix].present?
+
     total = base_scope.count
     total_for_pages = page[:cursor].nil? ? [total.to_f, 10_000].min : total.to_f
     total_pages = page[:size].positive? ? (total_for_pages / page[:size]).ceil : 0
 
     records = base_scope.order(period: :desc, prefix: :asc, id: :asc).limit(page[:size])
-    current_page = page[:number] || 1
 
+    current_page = page[:number] || 1
 
     if page[:cursor].present?
       if page[:cursor] != "1" && page[:cursor] != ["1"]
         raw_cursor = params.dig(:page, :cursor)
         decoded = JSON.parse(Base64.urlsafe_decode64(raw_cursor))
-
         period = decoded["period"]
         prefix = decoded["prefix"]
         id = decoded["id"]
@@ -51,15 +52,14 @@ class ResolutionReportsController < ApplicationController
                     nil
                   else
                     request.base_url + "/resolution-reports?" + {
+                      "prefix" => params[:prefix].presence,
                       "page[cursor]" => page[:cursor] ? make_cursor_1(@resolution_reports, current_page + 1) : nil,
-                      # "page[number]" => page[:cursor].nil? ? current_page + 1 : nil,
                       "page[number]" => page[:cursor].nil? ? current_page + 1 : nil,
                       "page[size]" => page[:size],
                     }.compact.to_query
                   end,
           }.compact
         }
-
         render json: ResolutionReportSerializer.new(@resolution_reports, options).serializable_hash
       end
     end
