@@ -4,7 +4,7 @@ class ResolutionReportsController < ApplicationController
 
   before_action :set_resolution_report, only: %i[show update destroy]
 
-   def index
+  def index
     page = page_from_params(params)
 
     base_scope = ResolutionReport.all
