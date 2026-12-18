@@ -1,0 +1,17 @@
+default: &default
+  bucket: ""
+
+development:
+  <<: *default
+  bucket: <%= ENV["RESOLUTION_REPORTS_BUCKET"].presence || "local-resolution-logs" %>
+
+test:
+  <<: *default
+
+stage:
+  <<: *default
+  bucket: <%= ENV["RESOLUTION_REPORTS_BUCKET"].presence || "resolution-logs-bucket.stage.datacite.org" %>
+
+production:
+  <<: *default
+  bucket: <%= ENV["RESOLUTION_REPORTS_BUCKET"].presence || "raw-resolution-logs.datacite.org" %>

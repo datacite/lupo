@@ -1,0 +1,6 @@
+---
+ignore:
+  # Reason: Vulnerability are not patched in our dependencies yet.
+  - GHSA-h8qf-v835-mx7g
+  - CVE-2026-144293
+  - GHSA-xr87-hm5c-qpwp
