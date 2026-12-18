@@ -2,14 +2,6 @@ class ResolutionReportsController < ApplicationController
   include ActionController::MimeResponds
   include Countable
 
-  S3_BUCKETS = {
-    "development" => "local-resolution-logs",
-    "staging"     => "resolution-logs-bucket.stage.datacite.org",
-    "production"  => "raw-resolution-logs.datacite.org"
-  }.freeze
-
-  S3_BUCKET = S3_BUCKETS.fetch(Rails.env)
-
   before_action :set_resolution_report, only: %i[show update destroy]
 
   def index
@@ -78,46 +70,26 @@ class ResolutionReportsController < ApplicationController
 
     fail ActiveRecord::RecordNotFound if resolution_report.blank?
 
-    period = resolution_report.period.delete("-") # => "202612"
-    prefix = resolution_report.prefix
-    s3_key = "#{period}/#{prefix}.json"
-
     s3_object = S3_CLIENT.get_object(
-      bucket: S3_BUCKET,
-      key: s3_key
+      bucket: resolution_report.s3_bucket,
+      key: resolution_report.s3_key
     )
 
-    send_data s3_object.body.read,
-              type: s3_object.content_type || "application/octet-stream",
-              disposition: "inline"
+    file_content = JSON.parse(s3_object.body.read)
+
+    render json: {
+      data: {
+        id: resolution_report.id.to_s,
+        type: "resolution-reports",
+        attributes: file_content
+      }
+    }
   rescue Aws::S3::Errors::NoSuchKey
-    render json: { error: "Report file not found" }, status: :not_found
+    render json: { error: "Resolution report file not found" }, status: :not_found
+  rescue JSON::ParserError => e
+    Rails.logger.error("Invalid JSON in S3 object #{resolution_report&.s3_key}: #{e.message}")
+    render json: { error: "Resolution report file is malformed" }, status: :unprocessable_entity
   end
-
-=begin
-  def create
-    report = ResolutionReport.new(resolution_report_params)
-
-    if report.save
-      render json: ResolutionReportSerializer.new(report).serializable_hash, status: :created
-    else
-      render json: { errors: report.errors }, status: :unprocessable_entity
-    end
-  end
-
-  def update
-    if @resolution_report.update(resolution_report_params)
-      render json: ResolutionReportSerializer.new(@resolution_report).serializable_hash
-    else
-      render json: { errors: @resolution_report.errors }, status: :unprocessable_entity
-    end
-  end
-
-  def destroy
-    @resolution_report.destroy!
-    head :no_content
-  end
-=end
 
   private
     def set_resolution_report

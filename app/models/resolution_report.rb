@@ -43,4 +43,13 @@ class ResolutionReport < ApplicationRecord
   def formatted_period(format = "%B %Y")
     Date.strptime(period, "%Y-%m").strftime(format)
   end
+
+  def s3_bucket
+    Rails.application.config.resolution_reports["bucket"]
+  end
+
+  def s3_key
+    formatted_period = period.to_s.delete("-")
+    "#{formatted_period}/#{prefix}.json"
+  end
 end

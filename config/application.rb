@@ -209,5 +209,7 @@ module Lupo
     # the ideal solution, would be to rework how we use safe_params.
     # have different safe_params for update and create (this is the way).
     config.active_record.raise_on_assign_to_attr_readonly = false
+
+    config.resolution_reports = config_for(:resolution_reports)
   end
 end
