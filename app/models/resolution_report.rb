@@ -25,6 +25,34 @@ class ResolutionReport < ApplicationRecord
   scope :chronological, -> { order(period: :asc, prefix: :asc) }
   scope :newest_first, -> { order(period: :desc, prefix: :asc) }
 
+  def self.totals_for_prefixes(prefix_ids)
+    where(prefix: prefix_ids).
+      group(:period).
+      order(period: :desc).
+      limit(25).
+      pluck(
+        :period,
+        "SUM(total_attempted_resolutions)",
+        "SUM(successful_resolutions)",
+        "SUM(failed_resolutions)",
+        "SUM(total_unique_dois)",
+        "SUM(unique_doi_successes)",
+        "SUM(unique_doi_failures)"
+      ).map do |period, attempted, successful, failed, unique_dois, unique_successes, unique_failures|
+        {
+          period: period,
+          summaryMetrics: {
+            totalAttemptedResolutions: attempted.to_i,
+            successfulResolutions: successful.to_i,
+            failedResolutions: failed.to_i,
+            totalUniqueDois: unique_dois.to_i,
+            uniqueDoiSuccesses: unique_successes.to_i,
+            uniqueDoiFailures: unique_failures.to_i
+          }
+        }
+      end
+  end
+
   # Converts "2026-08" -> "202608"
   def compact_period
     period&.delete("-")

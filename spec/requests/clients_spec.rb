@@ -105,6 +105,57 @@ describe ClientsController, type: :request, elasticsearch: true, prefix_pool_siz
     end
   end
 
+  describe "GET /clients/:id/resolution-totals", prefix_pool_size: 3 do
+    let(:provider) { create(:provider) }
+    let(:client_1) { create(:client, provider: provider) }
+    let(:client_2) { create(:client, provider: provider) }
+    let!(:resolution_report_2) { create(:resolution_report, prefix: client_2.prefix_ids.first) }
+    let!(:resolution_report_3) { create(:resolution_report, prefix: client_2.prefix_ids.first, period: "2026-09") }
+
+    it "returns resolution totals for the client" do
+      get "/clients/#{client_2.uid}/resolution-totals", nil, headers
+
+      expect(last_response.status).to eq(200)
+      expect(json.dig("meta", "resolutionTotals")).to eq([
+        {
+          "period" => "2026-09",
+          "summaryMetrics" => {
+              "totalAttemptedResolutions" => 100,
+              "successfulResolutions" => 80,
+              "failedResolutions" => 20,
+              "totalUniqueDois" => 30,
+              "uniqueDoiSuccesses" => 25,
+              "uniqueDoiFailures" => 5
+          }
+        },
+        {
+          "period" => "2026-08",
+          "summaryMetrics" => {
+              "totalAttemptedResolutions" => 100,
+              "successfulResolutions" => 80,
+              "failedResolutions" => 20,
+              "totalUniqueDois" => 30,
+              "uniqueDoiSuccesses" => 25,
+              "uniqueDoiFailures" => 5
+          }
+        }
+      ])
+    end
+
+    it "returns empty resolution totals meta for a client with no reports" do
+      get "/clients/#{client_1.uid}/resolution-totals", nil, headers
+
+      expect(last_response.status).to eq(200)
+      expect(json.dig("meta", "resolutionTotals")).to eq([])
+    end
+
+    it "returns 404 for unknown client id" do
+      get "/clients/unknown/resolution-totals", nil, headers
+
+      expect(last_response.status).to eq(404)
+    end
+  end
+
   describe "POST /clients", prefix_pool_size: 2 do
     context "when the request is valid" do
       let(:params_igsn_catalog) do

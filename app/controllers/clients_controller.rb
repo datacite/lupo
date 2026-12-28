@@ -3,10 +3,10 @@
 class ClientsController < ApplicationController
   include Countable
 
-  before_action :set_client, only: %i[show update destroy]
+  before_action :set_client, only: %i[show update destroy resolution_totals]
   before_action :authenticate_user!
   before_action :set_include
-  load_and_authorize_resource except: %i[index show totals stats]
+  load_and_authorize_resource except: %i[index show totals stats resolution_totals]
 
   def index
     sort =
@@ -157,6 +157,10 @@ class ClientsController < ApplicationController
       json: ClientSerializer.new(@client, options).serializable_hash.to_json,
       status: :ok
     )
+  end
+
+  def resolution_totals
+    render json: { meta: { resolutionTotals: ResolutionReport.totals_for_prefixes(@client.prefix_ids) } }
   end
 
   def create

@@ -269,6 +269,146 @@ describe ProvidersController, type: :request, elasticsearch: true, prefix_pool_s
     end
   end
 
+  describe "GET /providers/:id/resolution-totals for non-consortium providers", prefix_pool_size: 2 do
+    let(:provider_1) { create(:provider) }
+    let(:provider_2) { create(:provider) }
+    let(:client_1) { create(:client, provider: provider_1) }
+    let(:client_2) { create(:client, provider: provider_1) }
+    let!(:resolution_report_1) { create(:resolution_report, prefix: client_1.prefix_ids.first) }
+    let!(:resolution_report_2) { create(:resolution_report, prefix: client_2.prefix_ids.first) }
+    let!(:resolution_report_3) { create(:resolution_report, prefix: client_2.prefix_ids.first, period: "2026-09") }
+
+    it "returns resolution totals for the provider" do
+      get "/providers/#{provider_1.symbol.downcase}/resolution-totals", nil, headers
+
+      expect(last_response.status).to eq(200)
+      expect(json.dig("meta", "resolutionTotals")).to eq([
+        {
+          "period" => "2026-09",
+          "summaryMetrics" => {
+            "totalAttemptedResolutions" => 100,
+            "successfulResolutions" => 80,
+            "failedResolutions" => 20,
+            "totalUniqueDois" => 30,
+            "uniqueDoiSuccesses" => 25,
+            "uniqueDoiFailures" => 5
+          }
+        },
+        {
+          "period" => "2026-08",
+          "summaryMetrics" => {
+            "totalAttemptedResolutions" => 200,
+            "successfulResolutions" => 160,
+            "failedResolutions" => 40,
+            "totalUniqueDois" => 60,
+            "uniqueDoiSuccesses" => 50,
+            "uniqueDoiFailures" => 10
+          }
+        }
+      ])
+    end
+
+    it "returns empty resolution totals meta for a provider with no reports" do
+      get "/providers/#{provider_2.symbol.downcase}/resolution-totals", nil, headers
+
+      expect(last_response.status).to eq(200)
+      expect(json.dig("meta", "resolutionTotals")).to eq([])
+    end
+
+    it "returns 404 for unknown provider id" do
+      get "/providers/unknown/resolution-totals", nil, headers
+
+      expect(last_response.status).to eq(404)
+    end
+
+    it "returns updated resolution totals when client is transferred" do
+      client_2.transfer(provider_target_id: provider_2.symbol)
+      expect(client_2.reload.provider).to eq(provider_2)
+      get "/providers/#{provider_2.symbol.downcase}/resolution-totals", nil, headers
+      expect(last_response.status).to eq(200)
+      expect(json.dig("meta", "resolutionTotals")).to eq([
+        {
+          "period" => "2026-09",
+          "summaryMetrics" => {
+            "totalAttemptedResolutions" => 100,
+            "successfulResolutions" => 80,
+            "failedResolutions" => 20,
+            "totalUniqueDois" => 30,
+            "uniqueDoiSuccesses" => 25,
+            "uniqueDoiFailures" => 5
+          }
+        },
+        {
+          "period" => "2026-08",
+          "summaryMetrics" => {
+            "totalAttemptedResolutions" => 100,
+            "successfulResolutions" => 80,
+            "failedResolutions" => 20,
+            "totalUniqueDois" => 30,
+            "uniqueDoiSuccesses" => 25,
+            "uniqueDoiFailures" => 5
+          }
+        }
+      ])
+      get "/providers/#{provider_1.symbol.downcase}/resolution-totals", nil, headers
+      expect(last_response.status).to eq(200)
+      expect(json.dig("meta", "resolutionTotals")).to eq([
+        {
+          "period" => "2026-08",
+          "summaryMetrics" => {
+            "totalAttemptedResolutions" => 100,
+            "successfulResolutions" => 80,
+            "failedResolutions" => 20,
+            "totalUniqueDois" => 30,
+            "uniqueDoiSuccesses" => 25,
+            "uniqueDoiFailures" => 5
+          }
+        }
+      ])
+    end
+  end
+
+  describe "GET /providers/:id/resolution-totals for consortium providers", prefix_pool_size: 2 do
+    let(:provider) { create(:provider, role_name: "ROLE_CONSORTIUM") }
+    let(:consortium_organization_1) { create(:provider, role_name: "ROLE_CONSORTIUM_ORGANIZATION", consortium: provider) }
+    let(:consortium_organization_2) { create(:provider, role_name: "ROLE_CONSORTIUM_ORGANIZATION", consortium: provider) }
+    let(:client_1) { create(:client, provider: consortium_organization_1) }
+    let(:client_2) { create(:client, provider: consortium_organization_2) }
+    let!(:resolution_report_1) { create(:resolution_report, prefix: client_1.prefix_ids.first) }
+    let!(:resolution_report_2) { create(:resolution_report, prefix: client_2.prefix_ids.first) }
+    let!(:resolution_report_3) { create(:resolution_report, prefix: client_2.prefix_ids.first, period: "2026-09") }
+
+    it "returns resolution totals for the provider" do
+      get "/providers/#{provider.symbol.downcase}/resolution-totals", nil, headers
+
+      expect(last_response.status).to eq(200)
+      expect(json.dig("meta", "resolutionTotals")).to eq([
+        {
+          "period" => "2026-09",
+          "summaryMetrics" => {
+            "totalAttemptedResolutions" => 100,
+            "successfulResolutions" => 80,
+            "failedResolutions" => 20,
+            "totalUniqueDois" => 30,
+            "uniqueDoiSuccesses" => 25,
+            "uniqueDoiFailures" => 5
+          }
+        },
+        {
+          "period" => "2026-08",
+          "summaryMetrics" => {
+            "totalAttemptedResolutions" => 200,
+            "successfulResolutions" => 160,
+            "failedResolutions" => 40,
+            "totalUniqueDois" => 60,
+            "uniqueDoiSuccesses" => 50,
+            "uniqueDoiFailures" => 10
+          }
+        }
+      ])
+    end
+  end
+
   describe "POST /providers", skip_prefix_pool: true do
     context "request is valid" do
       let(:logo) do

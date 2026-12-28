@@ -5,9 +5,9 @@ class ProvidersController < ApplicationController
   include Countable
 
   prepend_before_action :authenticate_user!
-  before_action :set_provider, only: %i[show update destroy stats]
+  before_action :set_provider, only: %i[show update destroy stats resolution_totals]
   before_action :set_include
-  load_and_authorize_resource except: %i[index show create totals random stats]
+  load_and_authorize_resource except: %i[index show create totals random stats resolution_totals]
 
   def index
     sort =
@@ -188,6 +188,20 @@ class ProvidersController < ApplicationController
       json: ProviderSerializer.new(@provider, options).serializable_hash.to_json,
       status: :ok
     )
+  end
+
+  def resolution_totals
+    fail ActiveRecord::RecordNotFound if @provider.deleted_at.present?
+
+    prefix_ids = @provider.prefix_ids
+    if @provider.member_type == "consortium"
+      prefix_ids += @provider.consortium_organizations.
+        where(deleted_at: nil).
+        joins(:prefixes).
+        distinct.pluck("prefixes.uid")
+    end
+
+    render json: { meta: { resolutionTotals: ResolutionReport.totals_for_prefixes(prefix_ids.uniq) } }
   end
 
   def create

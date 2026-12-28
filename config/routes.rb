@@ -160,6 +160,8 @@ Rails.application.routes.draw do
   get "prefixes/totals", to: "prefixes#totals"
   get "/providers/:id/stats", to: "providers#stats"
   get "/clients/:id/stats", to: "clients#stats", constraints: { id: /.+/ }
+  get "/providers/:id/resolution-totals", to: "providers#resolution_totals", constraints: { id: /.+/ }
+  get "/clients/:id/resolution-totals", to: "clients#resolution_totals", constraints: { id: /.+/ }
   get "/repositories/:id/stats",
       to: "repositories#stats", constraints: { id: /.+/ }
 
